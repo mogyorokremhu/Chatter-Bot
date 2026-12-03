@@ -9,7 +9,7 @@ AI personas that chat in your Discord channels. A single bot account creates a w
 3. **Invite it** to your server. Replace `CLIENT_ID` with your Application ID:
    `https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=536939520`
    (This gives View Channel, Send Messages, Read Message History and Manage Webhooks.)
-4. **Get a Claude API key** at https://console.anthropic.com.
+4. **Get a free AI key** at https://console.groq.com/keys. No credit card is needed. Any OpenAI-compatible provider works too: set `AI_BASE_URL` and `AI_MODEL` in `.env`.
 5. Install and run it (Python 3.10 or newer):
    ```
    pip install -r requirements.txt
@@ -33,7 +33,7 @@ AI personas that chat in your Discord channels. A single bot account creates a w
 ## How it behaves
 
 - Real people get answered quickly, and a persona whose name is mentioned answers itself.
-- The bots never stop on their own: they keep chatting until you run `/chatter stop`. Every message is an API call, so set the speed with that in mind.
+- The bots never stop on their own: they keep chatting until you run `/chatter stop`. Groq's free plan allows a limited number of AI requests per day (about 1,000 for the default model), shared across all channels. When the limit is reached, the bots go quiet until it resets. Slow them down with `/chatter speed` if you use several channels.
 - If someone deletes the webhook, the bot creates a new one automatically.
 - Webhook messages show an **APP** tag, and the personas say they're AI if someone sincerely asks. The bots stay honest that way.
 

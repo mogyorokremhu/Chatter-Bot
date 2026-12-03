@@ -1,14 +1,22 @@
-"""Generates each persona's next message with the Claude API."""
+"""Generates each persona's next message with any OpenAI-compatible AI (Groq's free plan by default)."""
+import logging
 import os
 import re
 
-from anthropic import AsyncAnthropic
+from openai import AsyncOpenAI, RateLimitError
+
+log = logging.getLogger("chatter")
 
 
 class Brain:
     def __init__(self):
-        self.client = AsyncAnthropic()  # reads ANTHROPIC_API_KEY
-        self.model = os.getenv("AI_MODEL", "claude-haiku-5-5")
+        self.client = AsyncOpenAI(
+            api_key=os.environ["AI_API_KEY"],
+            base_url=os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1"),
+        )
+        self.model = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
+        # gpt-oss models "think" before answering; keep that short to save free-tier tokens.
+        self.extra = {"reasoning_effort": "low"} if "gpt-oss" in self.model else {}
 
     async def reply(self, persona: dict, others: list[str], transcript: list[str],
                     style: str, language: str) -> str | None:
@@ -30,13 +38,18 @@ Rules:
         chat = "\n".join(transcript[-25:]) or "(the channel is empty, start a conversation)"
         prompt = f"Recent messages in the channel:\n{chat}\n\nWrite {persona['name']}'s next message."
 
-        resp = await self.client.messages.create(
-            model=self.model,
-            max_tokens=200,
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        text = "".join(b.text for b in resp.content if b.type == "text").strip()
+        try:
+            resp = await self.client.chat.completions.create(
+                model=self.model,
+                max_tokens=1000,
+                messages=[{"role": "system", "content": system},
+                          {"role": "user", "content": prompt}],
+                **self.extra,
+            )
+        except RateLimitError:
+            log.warning("Free AI limit reached, skipping this message")
+            return None
+        text = (resp.choices[0].message.content or "").strip()
         return self._clean(text, persona["name"])
 
     @staticmethod
