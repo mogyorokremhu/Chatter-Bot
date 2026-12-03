@@ -17,6 +17,7 @@ class Brain:
         self.model = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
         # gpt-oss models "think" before answering; keep that short to save free-tier tokens.
         self.extra = {"reasoning_effort": "low"} if "gpt-oss" in self.model else {}
+        self.limited = False  # so the rate-limit warning is logged once, not every message
 
     async def reply(self, persona: dict, others: list[str], transcript: list[str],
                     style: str, language: str) -> str | None:
@@ -47,8 +48,13 @@ Rules:
                 **self.extra,
             )
         except RateLimitError:
-            log.warning("Free AI limit reached, skipping this message")
+            if not self.limited:
+                log.warning("Free AI limit reached, the bots stay quiet until it resets")
+                self.limited = True
             return None
+        if self.limited:
+            log.info("AI limit reset, the bots are talking again")
+            self.limited = False
         text = (resp.choices[0].message.content or "").strip()
         return self._clean(text, persona["name"])
 

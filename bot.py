@@ -18,6 +18,9 @@ from storage import Store
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("chatter")
+# Keep the log quiet: no line for every AI request or Discord event, only warnings and errors.
+for noisy in ("httpx", "httpcore", "openai", "discord"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 WEBHOOK_NAME = "Chatter Personas"
 # Personas without their own picture get a unique generated avatar (seeded by their name).
