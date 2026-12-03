@@ -103,6 +103,9 @@ class Store:
             (guild_id, name, personality, avatar_url),
         )
 
+    def set_avatar(self, persona_id: int, url: str | None):
+        self._exec("UPDATE personas SET avatar_url=? WHERE id=?", (url, persona_id))
+
     def remove_persona(self, guild_id: int, name: str) -> bool:
         cur = self._exec(
             "DELETE FROM personas WHERE guild_id=? AND lower(name)=lower(?)", (guild_id, name)

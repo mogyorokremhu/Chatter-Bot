@@ -6,6 +6,7 @@ import random
 import time
 from urllib.parse import quote
 
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -23,14 +24,31 @@ for noisy in ("httpx", "httpcore", "openai", "discord"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
 WEBHOOK_NAME = "Chatter Personas"
-# Personas without their own picture get a unique generated avatar (seeded by their name).
-AVATAR_STYLE = os.getenv("AVATAR_STYLE", "lorelei")
+# Personas without their own picture get a random real photo (dog, cat or fox), saved so it stays.
+PHOTO_SOURCES = [
+    ("https://dog.ceo/api/breeds/image/random", lambda j: j["message"]),
+    ("https://api.thecatapi.com/v1/images/search", lambda j: j[0]["url"]),
+    ("https://randomfox.ca/floof/", lambda j: j["image"]),
+]
+
+
+async def random_photo() -> str | None:
+    url, pick = random.choice(PHOTO_SOURCES)
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            async with session.get(url) as resp:
+                photo = pick(await resp.json(content_type=None))
+                return photo if isinstance(photo, str) and photo.startswith("https://") else None
+    except Exception:
+        log.warning("Couldn't fetch a profile picture from %s", url)
+        return None
 
 
 def avatar_for(persona: dict) -> str:
     if persona["avatar_url"]:
         return persona["avatar_url"]
-    return f"https://api.dicebear.com/10.x/{AVATAR_STYLE}/png?seed={quote(persona['name'])}"
+    # Backup if the photo sites are down: a generated face, unique per name.
+    return f"https://api.dicebear.com/10.x/lorelei/png?seed={quote(persona['name'])}"
 
 
 class ChatterBot(commands.Bot):
@@ -152,6 +170,12 @@ class ChatterBot(commands.Bot):
         if row["typing"]:  # shows "<bot> is typing..." for a realistic amount of time
             async with channel.typing():
                 await asyncio.sleep(min(8.0, 1.5 + len(text) * 0.05))
+
+        if not speaker["avatar_url"]:
+            photo = await random_photo()
+            if photo:
+                self.store.set_avatar(speaker["id"], photo)
+                speaker["avatar_url"] = photo
 
         send_kwargs = dict(username=speaker["name"], avatar_url=avatar_for(speaker),
                            allowed_mentions=discord.AllowedMentions.none())
@@ -366,6 +390,20 @@ async def persona_remove(inter: discord.Interaction, name: str):
     ok = bot.store.remove_persona(inter.guild.id, name)
     await inter.response.send_message(f"Removed **{name}**." if ok else "No persona by that name.",
                                       ephemeral=True)
+
+
+@persona.command(name="picture", description="Give a persona a new random photo")
+async def persona_picture(inter: discord.Interaction, name: str):
+    match = [p for p in bot.store.personas(inter.guild.id) if p["name"].lower() == name.lower()]
+    if not match:
+        return await inter.response.send_message("No persona by that name.", ephemeral=True)
+    await inter.response.defer(ephemeral=True)
+    photo = await random_photo()
+    if not photo:
+        return await inter.followup.send("Couldn't get a photo right now, try again.",
+                                         ephemeral=True)
+    bot.store.set_avatar(match[0]["id"], photo)
+    await inter.followup.send(f"New picture for **{match[0]['name']}**: {photo}", ephemeral=True)
 
 
 @persona.command(name="list", description="List the personas in this server")
