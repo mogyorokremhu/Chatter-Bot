@@ -24,23 +24,44 @@ for noisy in ("httpx", "httpcore", "openai", "discord"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
 WEBHOOK_NAME = "Chatter Personas"
-# Personas without their own picture get a random real photo (dog or cat), saved so it stays.
+# Personas without their own picture get a random real photo, saved so it stays.
+# Mix: all kinds of photos (nature, cities, food, objects...) from Picsum/Unsplash, plus dogs,
+# cats and ducks. Every source only has safe, curated pictures.
+
+
+async def _picsum(session: aiohttp.ClientSession) -> str:
+    seed = random.randint(1, 10**9)
+    async with session.get(f"https://picsum.photos/seed/{seed}/256/256") as resp:
+        return str(resp.url)  # the final, direct image link after redirects
+
+
+async def _json_photo(session: aiohttp.ClientSession, url: str, pick) -> str:
+    async with session.get(url) as resp:
+        return pick(await resp.json(content_type=None))
+
+
 PHOTO_SOURCES = [
-    ("https://dog.ceo/api/breeds/image/random", lambda j: j["message"]),
-    ("https://api.thecatapi.com/v1/images/search", lambda j: j[0]["url"]),
+    ("picsum", _picsum),
+    ("picsum", _picsum),  # listed twice so general photos come up more often
+    ("dog", lambda s: _json_photo(s, "https://dog.ceo/api/breeds/image/random",
+                                  lambda j: j["message"])),
+    ("cat", lambda s: _json_photo(s, "https://api.thecatapi.com/v1/images/search",
+                                  lambda j: j[0]["url"])),
+    ("duck", lambda s: _json_photo(s, "https://random-d.uk/api/v2/random", lambda j: j["url"])),
 ]
 
 
 async def random_photo() -> str | None:
-    url, pick = random.choice(PHOTO_SOURCES)
+    name, fetch = random.choice(PHOTO_SOURCES)
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
-            async with session.get(url) as resp:
-                photo = pick(await resp.json(content_type=None))
-                return photo if isinstance(photo, str) and photo.startswith("https://") else None
+            photo = await fetch(session)
     except Exception:
-        log.warning("Couldn't fetch a profile picture from %s", url)
+        log.warning("Couldn't fetch a %s profile picture", name)
         return None
+    if isinstance(photo, str) and photo.startswith("http://"):
+        photo = "https://" + photo[len("http://"):]
+    return photo if isinstance(photo, str) and photo.startswith("https://") else None
 
 
 def avatar_for(persona: dict) -> str:
