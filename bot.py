@@ -20,7 +20,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("chatter")
 # Keep the log quiet: no line for every AI request or Discord event, only warnings and errors.
-for noisy in ("httpx", "httpcore", "openai", "discord"):
+for noisy in ("httpx", "httpx2", "httpcore", "httpcore2", "openai", "discord"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
 WEBHOOK_NAME = "Chatter Personas"
