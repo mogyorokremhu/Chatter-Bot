@@ -24,11 +24,10 @@ for noisy in ("httpx", "httpcore", "openai", "discord"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
 WEBHOOK_NAME = "Chatter Personas"
-# Personas without their own picture get a random real photo (dog, cat or fox), saved so it stays.
+# Personas without their own picture get a random real photo (dog or cat), saved so it stays.
 PHOTO_SOURCES = [
     ("https://dog.ceo/api/breeds/image/random", lambda j: j["message"]),
     ("https://api.thecatapi.com/v1/images/search", lambda j: j[0]["url"]),
-    ("https://randomfox.ca/floof/", lambda j: j["image"]),
 ]
 
 
@@ -77,6 +76,8 @@ class ChatterBot(commands.Bot):
         asyncio.create_task(self.scheduler())
 
     async def on_ready(self):
+        # Swap out any old fox photos for new ones.
+        self.store._exec("UPDATE personas SET avatar_url=NULL WHERE avatar_url LIKE '%randomfox.ca%'")
         log.info("Logged in as %s, chatting in %d channel(s)", self.user,
                  len(self.store.enabled_channels()))
 
