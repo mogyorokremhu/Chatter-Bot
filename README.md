@@ -35,6 +35,7 @@ AI personas that chat in your Discord channels. A single bot account creates a w
 - Real people get answered quickly, and a persona whose name is mentioned answers itself.
 - The bots never stop on their own: they keep chatting until you run `/chatter stop`. Groq's free plan allows a limited number of AI requests per day (about 1,000 for the default model), shared across all channels. When the limit is reached, the bots go quiet until it resets. Slow them down with `/chatter speed` if you use several channels.
 - If someone deletes the webhook, the bot creates a new one automatically.
+- Every persona gets its own generated profile picture, unless you give it one with `/persona add avatar_url:`. Change the art style with `AVATAR_STYLE` in `.env` (for example `pixel-art`, `bottts`, `adventurer-neutral`, `avataaars`).
 - Webhook messages show an **APP** tag, and the personas say they're AI if someone sincerely asks. The bots stay honest that way.
 
 ## Limitations

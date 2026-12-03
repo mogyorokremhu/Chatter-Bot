@@ -4,6 +4,7 @@ import logging
 import os
 import random
 import time
+from urllib.parse import quote
 
 import discord
 from discord import app_commands
@@ -19,6 +20,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("chatter")
 
 WEBHOOK_NAME = "Chatter Personas"
+# Personas without their own picture get a unique generated avatar (seeded by their name).
+AVATAR_STYLE = os.getenv("AVATAR_STYLE", "lorelei")
+
+
+def avatar_for(persona: dict) -> str:
+    if persona["avatar_url"]:
+        return persona["avatar_url"]
+    return f"https://api.dicebear.com/10.x/{AVATAR_STYLE}/png?seed={quote(persona['name'])}"
 
 
 class ChatterBot(commands.Bot):
@@ -141,7 +150,7 @@ class ChatterBot(commands.Bot):
             async with channel.typing():
                 await asyncio.sleep(min(8.0, 1.5 + len(text) * 0.05))
 
-        send_kwargs = dict(username=speaker["name"], avatar_url=speaker["avatar_url"] or None,
+        send_kwargs = dict(username=speaker["name"], avatar_url=avatar_for(speaker),
                            allowed_mentions=discord.AllowedMentions.none())
         try:
             await (await self.get_webhook(channel)).send(text, **send_kwargs)
